@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Every/Any/Some/No</title>
+  <style>
+    /* ---------- Global shell (kept minimal so we don't affect inner styles) ---------- */
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui, Segoe UI, Roboto, Ubuntu, Arial, sans-serif;background:#0f172a}
+    .shell{max-width:1240px;margin:auto;padding:20px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .title{display:flex;flex-direction:column;gap:6px}
+    .title h1{margin:0;font-size:clamp(22px,2.6vw,36px);color:#e5e7eb}
+    .credit{color:#9ca3af;font-size:13px}
+    .tabshell{display:flex;gap:8px;flex-wrap:wrap}
+    .switch{border:1px solid #243045;background:linear-gradient(180deg,#121b33,#0b1229);color:#c7d2fe;
+            padding:10px 14px;border-radius:999px;cursor:pointer;font-weight:700}
+    .switch[aria-selected="true"]{outline:2px solid #22d3ee}
+    .footer{margin:22px 0;color:#9ca3af;font-size:12px;text-align:center}
+    .pane{display:none}
+    .pane[aria-hidden="false"]{display:block}
+    /* Contained app canvases add a little separation */
+    .appwrap{border:1px solid #22304a;border-radius:16px;overflow:hidden}
+  </style>
+
+  <!-- ========== VISUALIZER STYLES (scoped) ========== -->
+  <style>
+    .app-visual :root{}
+    .app-visual .wrap{max-width:1200px;margin:auto;padding:24px}
+    .app-visual header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+    .app-visual h2{margin:0;font-size:clamp(20px,2.2vw,32px);color:#e5e7eb}
+    .app-visual .subtitle{color:#9ca3af;font-size:14px}
+    .app-visual .group{background:linear-gradient(180deg,#0d142a,#0a1020);border:1px solid #22304a;
+           border-radius:16px;padding:14px;margin-bottom:16px}
+    .app-visual .group h3{margin:4px 8px 10px;color:#c7d2fe;font-size:16px}
+    .app-visual .group-grid{display:grid;grid-template-columns:320px 1fr;gap:14px}
+    .app-visual .words{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .app-visual .word{border:1px solid #22304a;background:#0c1430;padding:10px 12px;border-radius:12px;
+          cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e5e7eb}
+    .app-visual .word small{color:#9ca3af}
+    .app-visual .word:hover{background:#1b2545}
+    .app-visual .word[aria-current="true"]{outline:2px solid #22d3ee}
+    .app-visual .board{position:relative;background:linear-gradient(180deg,#0d142a,#0a0f20);
+           border:1px solid #22304a;border-radius:16px;padding:12px}
+    .app-visual .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .app-visual .tile{position:relative;border:1px solid #22304a;border-radius:14px;background:#0c1430;
+          display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;overflow:hidden}
+    .app-visual .tile svg{width:80%;height:80%}
+    .app-visual .tile.sel{box-shadow:0 0 0 3px #22d3ee inset}
+    .app-visual .tile.possible::after{content:'\\2713';position:absolute;top:6px;right:8px;font-weight:900;color:#10b981;font-size:18px;text-shadow:0 0 8px rgba(0,0,0,.5)}
+    .app-visual .tile.cross::before,.app-visual .tile.cross::after{content:'';position:absolute;inset:0;margin:auto;width:120%;height:3px;background:#ef4444}
+    .app-visual .tile.cross::before{transform:rotate(45deg)}
+    .app-visual .tile.cross::after{transform:rotate(-45deg)}
+    .app-visual .group-ring{pointer-events:none;position:absolute;inset:8px;border:3px dashed #22d3ee;border-radius:20px;box-shadow:0 0 18px rgba(34,211,238,.2);display:none}
+    .app-visual .legend{display:flex;flex-wrap:wrap;gap:8px}
+    .app-visual .pill{border:1px solid #22304a;border-radius:999px;padding:4px 10px;font-size:12px;color:#9ca3af}
+    .app-visual .legend .pill b{color:#fff}
+    .app-visual button{border:1px solid #22304a;background:linear-gradient(180deg,#0b1229,#090f1e);color:#e5e7eb;
+           padding:8px 12px;border-radius:12px;cursor:pointer;font-weight:700}
+    .app-visual button:hover{filter:brightness(1.1)}
+  </style>
+
+  <!-- ========== PRACTICE STYLES (scoped) ========== -->
+  <style>
+    .app-practice .wrap{max-width:1100px;margin:auto;padding:28px;}
+    .app-practice header{display:flex;gap:18px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .app-practice h2{font-size:clamp(20px,2.2vw,32px);margin:0;letter-spacing:.2px;color:#e5e7eb}
+    .app-practice .subtitle{color:#9ca3af;font-size:14px}
+    .app-practice .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .app-practice .tab{border:1px solid #2a334a;background:linear-gradient(180deg,#121b33,#0b1229);color:#c7d2fe;
+         padding:10px 14px;border-radius:999px;cursor:pointer;user-select:none;font-weight:600;}
+    .app-practice .tab[aria-selected="true"]{outline:2px solid #22d3ee;}
+    .app-practice .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0 8px}
+    .app-practice .card{border:1px solid #243045;border-radius:16px;background:linear-gradient(180deg,#0d152b,#0a0f21);
+          box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px;color:#e5e7eb}
+    .app-practice .chip{display:inline-flex;gap:6px;align-items:center;background:#1f2937;border-radius:999px;padding:6px 10px;margin:4px 6px 0 0;color:#d1fae5}
+    .app-practice .chip b{color:white}
+    .app-practice .tip{font-size:12px;color:#9ca3af;margin-top:8px}
+    .app-practice .examples{margin-top:8px;font-size:14px}
+    .app-practice kbd{background:#0b1022;border:1px solid #2a334a;border-bottom-width:2px;padding:2px 6px;border-radius:6px}
+    .app-practice .quiz{margin-top:26px;border:1px solid #25314a;border-radius:18px;background:linear-gradient(180deg,#0d142a,#0a0f21);
+          padding:18px}
+    .app-practice .q-row{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0;padding:14px;border-radius:12px;background:#0a1227;border:1px solid #22304a}
+    .app-practice .q-row.correct{outline:2px solid #10b981}
+    .app-practice .q-row.incorrect{outline:2px solid #ef4444}
+    .app-practice .choices{display:flex;flex-wrap:wrap;gap:8px}
+    .app-practice .choice{border:1px solid #2a334a;background:#0c1430;border-radius:10px;padding:8px 12px;cursor:pointer;color:#e5e7eb}
+    .app-practice .choice[aria-selected="true"]{outline:2px solid #a78bfa}
+    .app-practice .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+    .app-practice button{border:1px solid #28314a;background:linear-gradient(180deg,#0b1229,#090f1e);color:#e5e7eb;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:700}
+    .app-practice button.primary{outline:2px solid #22d3ee}
+    .app-practice .result{font-weight:800;color:#e5e7eb}
+    .app-practice .pill{border:1px solid #2a334a;border-radius:999px;padding:4px 10px;font-size:12px;color:#9ca3af}
+    .app-practice .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+    .app-practice .legend .pill b{color:#fff}
+    .app-practice footer{margin:28px 0;color:#9ca3af;font-size:12px}
+    .app-practice a{color:#a5b4fc}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="title">
+        <h1>Every / Any / Some / No</h1>
+        <div class="credit"><em><strong><i>Created by Panagiotis Domvros, English and Drama Teacher</strong></i></em></div>
+      </div>
+      <nav class="tabshell" role="tablist" aria-label="Main sections">
+        <button class="switch" role="tab" aria-selected="true" data-pane="visualizer">Visualizer</button>
+        <button class="switch" role="tab" aria-selected="false" data-pane="practice">Practice</button>
+      </nav>
+    </div>
+
+    <!-- ================= VISUALIZER PANE ================= -->
+    <section id="pane-visualizer" class="pane appwrap" aria-hidden="false">
+      <div class="app-visual">
+        <div class="wrap">
+          <header>
+            <div>
+              <h2>Every / Any / Some / No — Visual Highlighter</h2>
+              <div class="subtitle">Click a compound to hear it and see its meaning highlighted next to it.</div>
+            </div>
+            <div class="legend">
+              <span class="pill">🟦 <b>Every-</b> = all together</span>
+              <span class="pill">✅ <b>Any-</b> = each is possible</span>
+              <span class="pill">🎯 <b>Some-</b> = one (unspecified)</span>
+              <span class="pill">❌ <b>No-</b> = none</span>
+              <button id="voiceToggle" title="Toggle speech">🔊 Voice: on</button>
+            </div>
+          </header>
+
+          <!-- PEOPLE -->
+          <section class="group" data-cat="people">
+            <h3>People (…body / …one)</h3>
+            <div class="group-grid">
+              <div class="words">
+                <div class="word" data-prefix="every" data-phrase="everybody">everybody</div>
+                <div class="word" data-prefix="any" data-phrase="anybody">anybody</div>
+                <div class="word" data-prefix="some" data-phrase="somebody">somebody</div>
+                <div class="word" data-prefix="no" data-phrase="nobody">nobody</div>
+                <div class="word" data-prefix="every" data-phrase="everyone">everyone <small>(= everybody)</small></div>
+                <div class="word" data-prefix="any" data-phrase="anyone">anyone <small>(= anybody)</small></div>
+                <div class="word" data-prefix="some" data-phrase="someone">someone <small>(= somebody)</small></div>
+                <div class="word" data-prefix="no" data-phrase="no one">no one</div>
+              </div>
+              <div class="board">
+                <div class="group-ring"></div>
+                <div class="tiles"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- THINGS -->
+          <section class="group" data-cat="things">
+            <h3>Things (…thing)</h3>
+            <div class="group-grid">
+              <div class="words">
+                <div class="word" data-prefix="every" data-phrase="everything">everything</div>
+                <div class="word" data-prefix="any" data-phrase="anything">anything</div>
+                <div class="word" data-prefix="some" data-phrase="something">something</div>
+                <div class="word" data-prefix="no" data-phrase="nothing">nothing</div>
+              </div>
+              <div class="board">
+                <div class="group-ring"></div>
+                <div class="tiles"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PLACES -->
+          <section class="group" data-cat="places">
+            <h3>Places (…where)</h3>
+            <div class="group-grid">
+              <div class="words">
+                <div class="word" data-prefix="every" data-phrase="everywhere">everywhere</div>
+                <div class="word" data-prefix="any" data-phrase="anywhere">anywhere</div>
+                <div class="word" data-prefix="some" data-phrase="somewhere">somewhere</div>
+                <div class="word" data-prefix="no" data-phrase="nowhere">nowhere</div>
+              </div>
+              <div class="board">
+                <div class="group-ring"></div>
+                <div class="tiles"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TIME -->
+          <section class="group" data-cat="time">
+            <h3>Time (…time)</h3>
+            <div class="group-grid">
+              <div class="words">
+                <div class="word" data-prefix="every" data-phrase="every time">every time</div>
+                <div class="word" data-prefix="any" data-phrase="anytime">anytime <small>(also: any time)</small></div>
+                <div class="word" data-prefix="some" data-phrase="sometime">sometime <small>(also: some time)</small></div>
+                <div class="word" data-prefix="no" data-phrase="no time">no time</div>
+              </div>
+              <div class="board">
+                <div class="group-ring"></div>
+                <div class="tiles"></div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PRACTICE PANE ================= -->
+    <section id="pane-practice" class="pane appwrap" aria-hidden="true">
+      <div class="app-practice">
+        <div class="wrap">
+          <header>
+            <div>
+              <h2>Some / Any / No / Every — Practice</h2>
+              <div class="subtitle">Study the rules and try the quiz.</div>
+              <div class="legend">
+                <span class="pill">✅ <b>Affirmative</b></span>
+                <span class="pill">❓ <b>Questions</b></span>
+                <span class="pill">🚫 <b>Negatives</b></span>
+                <span class="pill">🎯 <b>General / All</b></span>
+              </div>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Compound type">
+              <div class="tab" role="tab" aria-selected="true" data-tab="people">People</div>
+              <div class="tab" role="tab" aria-selected="false" data-tab="things">Things</div>
+              <div class="tab" role="tab" aria-selected="false" data-tab="places">Places</div>
+              <div class="tab" role="tab" aria-selected="false" data-tab="time">Time</div>
+            </div>
+          </header>
+
+          <!-- PEOPLE -->
+          <section id="panel-people" role="tabpanel">
+            <div class="grid">
+              <article class="card"><h3>Some<b>body</b></h3>
+                <div class="tip">✅ usually in affirmative; ❓ possible in polite offers/questions.</div>
+                <div class="examples">Example: <kbd>Somebody</kbd> called you.</div>
+              </article>
+              <article class="card"><h3>Any<b>body</b></h3>
+                <div class="tip">❓ questions; 🚫 negatives; ✅ "it doesn't matter who".</div>
+                <div class="examples">Example: Did <kbd>anybody</kbd> see my keys?</div>
+              </article>
+              <article class="card"><h3>No<b>body</b></h3>
+                <div class="tip">🚫 negative meaning; verb affirmative.</div>
+                <div class="examples">Example: <kbd>Nobody</kbd> knows the answer.</div>
+              </article>
+              <article class="card"><h3>Every<b>body</b></h3>
+                <div class="tip">🎯 all people.</div>
+                <div class="examples">Example: <kbd>Everybody</kbd> is here.</div>
+              </article>
+            </div>
+          </section>
+
+          <!-- THINGS -->
+          <section id="panel-things" role="tabpanel" hidden>
+            <div class="grid">
+              <article class="card"><h3>Some<b>thing</b></h3>
+                <div class="tip">✅ affirmative; ❓ polite offers/questions.</div>
+                <div class="examples">Example: I need <kbd>something</kbd> to drink.</div>
+              </article>
+              <article class="card"><h3>Any<b>thing</b></h3>
+                <div class="tip">❓ questions; 🚫 negatives; ✅ "it doesn't matter what".</div>
+                <div class="examples">Example: Did you buy <kbd>anything</kbd>?</div>
+              </article>
+              <article class="card"><h3>No<b>thing</b></h3>
+                <div class="tip">🚫 negative meaning; verb affirmative.</div>
+                <div class="examples">Example: <kbd>Nothing</kbd> happened.</div>
+              </article>
+              <article class="card"><h3>Every<b>thing</b></h3>
+                <div class="tip">🎯 all things.</div>
+                <div class="examples">Example: <kbd>Everything</kbd> is ready.</div>
+              </article>
+            </div>
+          </section>
+
+          <!-- PLACES -->
+          <section id="panel-places" role="tabpanel" hidden>
+            <div class="grid">
+              <article class="card"><h3>Some<b>where</b></h3>
+                <div class="tip">✅ affirmative; ❓ polite questions.</div>
+                <div class="examples">Example: Let's go <kbd>somewhere</kbd> warm.</div>
+              </article>
+              <article class="card"><h3>Any<b>where</b></h3>
+                <div class="tip">❓ questions; 🚫 negatives; ✅ "it doesn't matter where".</div>
+                <div class="examples">Example: Is there <kbd>anywhere</kbd> to park?</div>
+              </article>
+              <article class="card"><h3>No<b>where</b></h3>
+                <div class="tip">🚫 negative meaning; verb affirmative.</div>
+                <div class="examples">Example: There's <kbd>nowhere</kbd> to go.</div>
+              </article>
+              <article class="card"><h3>Every<b>where</b></h3>
+                <div class="tip">🎯 all places.</div>
+                <div class="examples">Example: I looked <kbd>everywhere</kbd>.</div>
+              </article>
+            </div>
+          </section>
+
+          <!-- TIME -->
+          <section id="panel-time" role="tabpanel" hidden>
+            <div class="grid">
+              <article class="card"><h3>Some<b>time</b> / <b>Sometime</b></h3>
+                <div class="tip">✅ <b>sometime</b> = at an unspecified time; <b>some time</b> (two words) = a period of time.</div>
+                <div class="examples">Examples: Let's meet <kbd>sometime</kbd> next week. • It will take <kbd>some time</kbd> to finish.</div>
+              </article>
+              <article class="card"><h3>Any<b>time</b> / <b>Anytime</b></h3>
+                <div class="tip">❓ questions; ✅ "at whatever time". <b>Anytime</b> (one word) is common as an adverb.</div>
+                <div class="examples">Examples: Call me <kbd>anytime</kbd>. • Do you have <kbd>any time</kbd> this afternoon?</div>
+              </article>
+              <article class="card"><h3><b>No time</b></h3>
+                <div class="tip">🚫 negative idea: not enough time. (Two words.)</div>
+                <div class="examples">Example: We have <kbd>no time</kbd> to waste.</div>
+              </article>
+              <article class="card"><h3>Every<b> time</b></h3>
+                <div class="tip">🎯 on each occasion. Standard spelling is <b>every time</b> (two words).</div>
+                <div class="examples">Example: <kbd>Every time</kbd> I see her, I smile.</div>
+              </article>
+            </div>
+            <div class="tip">Spelling note: <b>every time</b> and <b>no time</b> are normally two words. <b>Anytime</b> and <b>sometime</b> can be one word when used as adverbs.</div>
+          </section>
+
+          <!-- QUICK RULES -->
+          <section class="card" aria-label="Usage quick rules" style="border:1px solid #243045;border-radius:16px;background:linear-gradient(180deg,#0d152b,#0a0f21);padding:16px;color:#e5e7eb">
+            <h3 style="margin:6px 0 6px">Quick rules</h3>
+            <ul>
+              <li><b>some-</b> → affirmative; polite questions/requests ("Would you like <i>something</i>?")</li>
+              <li><b>any-</b> → questions & negatives ("I don't have <i>any</i>") + "it doesn't matter" meaning</li>
+              <li><b>no-</b> → negative meaning but the verb is <u>affirmative</u> ("<i>Nobody</i> knows")</li>
+              <li><b>every-</b> → all; verb is usually singular ("<i>Everybody is</i> …")</li>
+            </ul>
+          </section>
+
+          <!-- PRACTICE QUIZ -->
+          <section class="quiz" aria-label="Practice">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:18px;color:#e5e7eb">Practice Quiz</h3>
+              <div class="controls">
+                <label class="pill">Mode:
+                  <select id="mode" style="background:#0a1022;color:#e5e7eb;border:1px solid #2a334a;border-radius:8px;padding:6px 10px;margin-left:6px">
+                    <option value="mc">Multiple Choice</option>
+                    <option value="type">Type the word</option>
+                  </select>
+                </label>
+                <button id="btn-new">New 10</button>
+                <button id="btn-check" class="primary">Check answers</button>
+                <span id="score" class="result"></span>
+              </div>
+            </div>
+            <div id="quiz"></div>
+
+    </section>
+
+    <!-- Main footer for whole page -->
+    <div class="footer">✨✍️ Created by Panagiotis Domvros, English and Drama Teacher, All Rights Reserved ✍️✨</div>
+  </div>
+
+  <!-- ========== VISUALIZER SCRIPT (scoped) ========== -->
+  <script>
+    (function(){
+      function svgWrap(inner){ return "<svg viewBox='0 0 120 120' aria-hidden='true'>"+inner+"</svg>"; }
+      const svgs = {
+        people:[
+          svgWrap("<circle cx='60' cy='30' r='16' fill='#a78bfa'/><rect x='38' y='50' width='44' height='50' rx='10' fill='#7dd3fc'/>"),
+          svgWrap("<circle cx='60' cy='28' r='14' fill='#fca5a5'/><path d='M35 54h50v46a6 6 0 0 1-6 6H41a6 6 0 0 1-6-6z' fill='#86efac'/>"),
+          svgWrap("<circle cx='60' cy='32' r='18' fill='#f9a8d4'/><rect x='30' y='56' width='60' height='40' rx='20' fill='#fcd34d'/>"),
+          svgWrap("<circle cx='60' cy='30' r='16' fill='#93c5fd'/><path d='M30 58c12-8 48-8 60 0v40H30z' fill='#c4b5fd'/>"),
+        ],
+        places:[
+          svgWrap("<rect x='22' y='46' width='76' height='52' rx='6' fill='#86efac'/><path d='M20 50L60 22l40 28' fill='none' stroke='#10b981' stroke-width='6'/>"),
+          svgWrap("<rect x='18' y='36' width='84' height='62' rx='8' fill='#93c5fd'/><rect x='34' y='58' width='20' height='40' fill='#1d4ed8'/><rect x='62' y='58' width='26' height='20' fill='#60a5fa'/>"),
+          svgWrap("<circle cx='60' cy='60' r='36' fill='#fcd34d'/><rect x='52' y='38' width='16' height='44' fill='#f59e0b'/>"),
+          svgWrap("<rect x='18' y='54' width='84' height='40' rx='6' fill='#a78bfa'/><rect x='50' y='26' width='20' height='28' fill='#8b5cf6'/>"),
+        ],
+        things:[
+          svgWrap("<rect x='26' y='26' width='68' height='68' rx='8' fill='#7dd3fc'/><path d='M34 40h52' stroke='#0ea5e9' stroke-width='6'/>"),
+          svgWrap("<rect x='28' y='28' width='64' height='64' rx='6' fill='#fca5a5'/><circle cx='60' cy='60' r='16' fill='#ef4444'/>"),
+          svgWrap("<rect x='22' y='44' width='76' height='36' rx='6' fill='#c4b5fd'/><rect x='30' y='32' width='60' height='16' rx='4' fill='#a78bfa'/>"),
+          svgWrap("<path d='M24 88h72V44H24z' fill='#86efac'/><rect x='34' y='30' width='52' height='14' rx='4' fill='#22c55e'/>"),
+        ],
+        time:[
+          svgWrap("<circle cx='60' cy='60' r='40' fill='#93c5fd'/><line x1='60' y1='60' x2='60' y2='34' stroke='#1d4ed8' stroke-width='6'/><line x1='60' y1='60' x2='82' y2='60' stroke='#1d4ed8' stroke-width='6'/>"),
+          svgWrap("<circle cx='60' cy='60' r='40' fill='#fcd34d'/><line x1='60' y1='60' x2='60' y2='36' stroke='#b45309' stroke-width='6'/><line x1='60' y1='60' x2='44' y2='78' stroke='#b45309' stroke-width='6'/>"),
+          svgWrap("<rect x='24' y='28' width='72' height='64' rx='8' fill='#a78bfa'/><rect x='30' y='36' width='60' height='12' fill='#8b5cf6'/><rect x='30' y='54' width='60' height='30' fill='#c4b5fd'/>"),
+          svgWrap("<circle cx='60' cy='60' r='40' fill='#86efac'/><line x1='60' y1='60' x2='78' y2='44' stroke='#065f46' stroke-width='6'/><line x1='60' y1='60' x2='60' y2='82' stroke='#065f46' stroke-width='6'/>"),
+        ],
+      };
+
+      let voiceOn = true;
+      const voiceToggle = document.getElementById('voiceToggle');
+      if (voiceToggle) {
+        voiceToggle.addEventListener('click',()=>{
+          voiceOn = !voiceOn; voiceToggle.textContent = voiceOn? '🔊 Voice: on' : '🔇 Voice: off';
+          if(!voiceOn) try{speechSynthesis.cancel();}catch(e){}
+        });
+      }
+      function speak(text){
+        if(!voiceOn) return;
+        try{ const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){}
+      }
+
+      document.querySelectorAll('.app-visual .group').forEach(group=>{
+        const cat = group.dataset.cat;
+        const tilesEl = group.querySelector('.tiles');
+        const ring = group.querySelector('.group-ring');
+        tilesEl.innerHTML = svgs[cat].map(s=>`<div class='tile'>${s}</div>`).join('');
+
+        function clearMarks(){
+          ring.style.display = 'none';
+          tilesEl.querySelectorAll('.tile').forEach(t=>t.classList.remove('sel','possible','cross'));
+          group.querySelectorAll('.word').forEach(w=>w.removeAttribute('aria-current'));
+        }
+        function applyMark(prefix){
+          const tiles = Array.from(tilesEl.querySelectorAll('.tile'));
+          ring.style.display = 'none';
+          tiles.forEach(t=>t.classList.remove('sel','possible','cross'));
+          if(prefix==='every'){
+            tiles.forEach(t=>t.classList.add('sel'));
+            ring.style.display = 'block';
+          } else if(prefix==='any'){
+            tiles.forEach(t=>t.classList.add('possible'));
+          } else if(prefix==='some'){
+            const idx = Math.floor(Math.random()*tiles.length);
+            tiles[idx]?.classList.add('sel');
+          } else if(prefix==='no'){
+            tiles.forEach(t=>t.classList.add('cross'));
+          }
+        }
+        group.querySelectorAll('.word').forEach(w=>{
+          w.addEventListener('click',()=>{
+            const prefix = w.dataset.prefix; const phrase = w.dataset.phrase;
+            clearMarks(); applyMark(prefix); speak(phrase);
+            w.setAttribute('aria-current','true');
+          });
+        });
+      });
+    })();
+  </script>
+
+  <!-- ========== PRACTICE SCRIPT (scoped) ========== -->
+  <script>
+    (function(){
+      // Tabs for practice pane
+      const tabs = document.querySelectorAll('.app-practice .tab');
+      const panels = {
+        people: document.querySelector('.app-practice #panel-people'),
+        things: document.querySelector('.app-practice #panel-things'),
+        places: document.querySelector('.app-practice #panel-places'),
+        time: document.querySelector('.app-practice #panel-time'),
+      };
+      tabs.forEach(t=>t.addEventListener('click',()=>{
+        tabs.forEach(x=>x.setAttribute('aria-selected','false'));
+        t.setAttribute('aria-selected','true');
+        const name = t.dataset.tab;
+        Object.entries(panels).forEach(([k,el])=>{ el.hidden = k!==name; });
+      }));
+
+      // Quiz data (same as earlier build, including time items)
+      const bank = [
+        {q:"Did ___ call me?", a:"anybody", opts:["anybody","somebody","nobody","everybody"]},
+        {q:"___ knows the new password.", a:"nobody", opts:["somebody","anybody","nobody","everybody"]},
+        {q:"I met ___ interesting at the conference.", a:"somebody", opts:["anybody","somebody","nobody","everybody"]},
+        {q:"___ is here.", a:"everybody", opts:["anybody","somebody","nobody","everybody"]},
+        {q:"I think ___ is wrong with the printer.", a:"something", opts:["anything","something","nothing","everything"]},
+        {q:"Would you like ___ to drink?", a:"something", opts:["anything","something","nothing","everything"]},
+        {q:"I didn't buy ___ at the market.", a:"anything", opts:["something","anything","nothing","everything"]},
+        {q:"___ is ready for the trip.", a:"everything", opts:["anything","something","nothing","everything"]},
+        {q:"There's ___ to worry about.", a:"nothing", opts:["anything","something","nothing","everything"]},
+        {q:"Is there ___ open on Sunday?", a:"anywhere", opts:["somewhere","anywhere","nowhere","everywhere"]},
+        {q:"We looked ___, but we couldn't find it.", a:"everywhere", opts:["somewhere","anywhere","nowhere","everywhere"]},
+        {q:"There's ___ to sit. Let's stand.", a:"nowhere", opts:["somewhere","anywhere","nowhere","everywhere"]},
+        {q:"Let's go ___ warm.", a:"somewhere", opts:["somewhere","anywhere","nowhere","everywhere"]},
+        {q:"Call me ___ if you need help.", a:"anytime", opts:["anytime","sometime","no time","every time"]},
+        {q:"Let's meet ___ next week.", a:"sometime", opts:["anytime","sometime","no time","every time"]},
+        {q:"We have ___ to waste.", a:"no time", opts:["no time","anytime","sometime","every time"]},
+        {q:"___ I see her, I smile.", a:"every time", opts:["every time","anytime","sometime","no time"]},
+        {q:"Do you have ___ this afternoon to talk?", a:"any time", opts:["any time","anytime","some time","sometime"]},
+        {q:"It will take ___ to finish the report.", a:"some time", opts:["some time","sometime","anytime","no time"]}
+      ];
+
+      function shuffle(arr){return arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+
+      const quizEl = document.querySelector('.app-practice #quiz');
+      const modeEl = document.querySelector('.app-practice #mode');
+      const scoreEl = document.querySelector('.app-practice #score');
+
+      function newQuiz(n=10){
+        if(!quizEl) return;
+        scoreEl.textContent = '';
+        quizEl.innerHTML='';
+        const items = shuffle(bank).slice(0,n);
+        items.forEach((it,idx)=>{
+          const row = document.createElement('div');
+          row.className='q-row';
+          row.dataset.answer = it.a.toLowerCase();
+          const q = document.createElement('div');
+          q.innerHTML = `<b>${idx+1}.</b> ${it.q}`;
+          row.appendChild(q);
+          const area = document.createElement('div');
+          area.className='choices';
+          if(modeEl.value==='mc'){
+            shuffle(it.opts).forEach(opt=>{
+              const b = document.createElement('button');
+              b.type='button';
+              b.className='choice';
+              b.setAttribute('aria-pressed','false');
+              b.textContent=opt;
+              b.addEventListener('click',()=>{
+                row.querySelectorAll('.choice').forEach(x=>x.removeAttribute('aria-selected'));
+                b.setAttribute('aria-selected','true');
+                row.dataset.user = opt.toLowerCase();
+              });
+              area.appendChild(b);
+            });
+          } else {
+            const input = document.createElement('input');
+            input.placeholder='type here…';
+            input.style.cssText='background:#0a1022;color:#e5e7eb;border:1px solid #2a334a;border-radius:8px;padding:8px 10px;min-width:160px';
+            input.addEventListener('input',()=>{ row.dataset.user = input.value.trim().toLowerCase(); });
+            area.appendChild(input);
+          }
+          row.appendChild(area);
+          const fb = document.createElement('div');
+          fb.className='tip';
+          fb.innerHTML='';
+          row.appendChild(fb);
+          quizEl.appendChild(row);
+        });
+      }
+
+      function check(){
+        let right=0, total=0;
+        document.querySelectorAll('.app-practice .q-row').forEach(row=>{
+          const ans = row.dataset.answer;
+          const user = (row.dataset.user||'').toLowerCase();
+          if(!ans) return;
+          total++;
+          row.classList.remove('correct','incorrect');
+          if(user===ans){
+            right++; row.classList.add('correct');
+            row.querySelector('.tip').innerHTML = `✅ Correct: <b>${ans}</b>`;
+          } else {
+            row.classList.add('incorrect');
+            const shown = user?`You chose <b>${user}</b>. `:'';
+            row.querySelector('.tip').innerHTML = `🚫 ${shown}Correct answer: <b>${ans}</b>`;
+          }
+        });
+        scoreEl.textContent = `Score: ${right} / ${total}`;
+      }
+
+      document.querySelector('.app-practice #btn-new').addEventListener('click',()=>newQuiz());
+      document.querySelector('.app-practice #btn-check').addEventListener('click',check);
+      modeEl.addEventListener('change',()=>newQuiz());
+      newQuiz();
+    })();
+  </script>
+
+  <!-- ========== SHELL TAB SWITCHER ========== -->
+  <script>
+    const switches = document.querySelectorAll('.switch');
+    const panes = {
+      visualizer: document.getElementById('pane-visualizer'),
+      practice: document.getElementById('pane-practice')
+    };
+    switches.forEach(btn=>btn.addEventListener('click',()=>{
+      switches.forEach(b=>b.setAttribute('aria-selected','false'));
+      btn.setAttribute('aria-selected','true');
+      const key = btn.dataset.pane;
+      panes.visualizer.setAttribute('aria-hidden', key!=='visualizer');
+      panes.practice.setAttribute('aria-hidden', key!=='practice');
+      // Ensure focus is visible for a11y
+      panes[key].querySelector('h2,h3,.group')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }));
+  </script>
+</body>
+</html>
